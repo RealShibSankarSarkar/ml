@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IRON MAN AR v2</title>
+<title>IRON MAN AR v3</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -11,261 +11,465 @@
   #container { position:relative; width:100vw; height:100vh; }
   #video { position:absolute; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
   #draw-canvas { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
-  #canvas3d { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+  #hud-canvas { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
 
-  .hud-corner { position:absolute; width:60px; height:60px; border-color:#00d4ff; border-style:solid; opacity:0.7; }
-  .hud-corner.tl { top:20px; left:20px; border-width:2px 0 0 2px; }
-  .hud-corner.tr { top:20px; right:20px; border-width:2px 2px 0 0; }
-  .hud-corner.bl { bottom:20px; left:20px; border-width:0 0 2px 2px; }
-  .hud-corner.br { bottom:20px; right:20px; border-width:0 2px 2px 0; }
+  .hud-corner { position:absolute; width:50px; height:50px; border-color:#00d4ff44; border-style:solid; }
+  .hud-corner.tl { top:16px; left:16px; border-width:2px 0 0 2px; }
+  .hud-corner.tr { top:16px; right:16px; border-width:2px 2px 0 0; }
+  .hud-corner.bl { bottom:16px; left:16px; border-width:0 0 2px 2px; }
+  .hud-corner.br { bottom:16px; right:16px; border-width:0 2px 2px 0; }
 
-  #status { position:absolute; top:30px; left:50%; transform:translateX(-50%); font-family:'Orbitron',monospace; font-size:11px; letter-spacing:4px; color:#00d4ff; text-shadow:0 0 10px #00d4ff; opacity:0.8; }
+  #status-bar { position:absolute; top:24px; left:50%; transform:translateX(-50%); font-family:'Orbitron',monospace; font-size:10px; letter-spacing:4px; color:#00d4ff; text-shadow:0 0 8px #00d4ff88; }
+  #mode-bar { position:absolute; top:48px; left:50%; transform:translateX(-50%); font-family:'Orbitron',monospace; font-size:13px; letter-spacing:3px; color:#ff6b00; text-shadow:0 0 12px #ff6b00; }
 
-  #mode-display { position:absolute; top:70px; left:50%; transform:translateX(-50%); font-family:'Orbitron',monospace; font-size:14px; letter-spacing:3px; color:#ff6b00; text-shadow:0 0 10px #ff6b00; }
+  /* Object Menu */
+  #obj-menu {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    display:none; flex-direction:column; align-items:center; gap:12px;
+    background:#00000088; border:1px solid #00d4ff44; padding:24px 32px; border-radius:4px;
+  }
+  #obj-menu.show { display:flex; }
+  #obj-menu h3 { font-family:'Orbitron',monospace; font-size:12px; letter-spacing:4px; color:#ff6b00; margin-bottom:8px; }
+  .obj-item {
+    width:160px; padding:10px 16px; border:1px solid #00d4ff44; background:transparent;
+    color:#00d4ff; font-family:'Share Tech Mono',monospace; font-size:12px; letter-spacing:2px;
+    cursor:pointer; transition:all 0.2s; text-align:center;
+  }
+  .obj-item:hover, .obj-item.selected { background:#00d4ff22; border-color:#00d4ff; color:#fff; text-shadow:0 0 8px #00d4ff; }
 
-  #info { position:absolute; bottom:40px; left:30px; font-size:10px; letter-spacing:2px; line-height:2.2; color:#00ff88; text-shadow:0 0 8px #00ff88; }
-  #emotion-display { position:absolute; top:70px; right:30px; font-size:10px; letter-spacing:2px; line-height:2; color:#ff6b00; text-shadow:0 0 8px #ff6b00; }
+  #info-panel {
+    position:absolute; bottom:30px; left:24px;
+    font-size:10px; letter-spacing:1px; line-height:2.2; color:#00ff8888;
+  }
+  #info-panel .label { color:#ffaa00; font-size:10px; letter-spacing:2px; margin-bottom:4px; }
 
-  #clear-btn { position:absolute; bottom:40px; right:30px; background:transparent; border:1px solid #00d4ff; color:#00d4ff; font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:2px; padding:8px 16px; cursor:pointer; transition:all 0.2s; }
-  #clear-btn:hover { background:#00d4ff22; }
+  #gesture-badge {
+    position:absolute; top:80px; right:24px;
+    font-family:'Orbitron',monospace; font-size:11px; letter-spacing:2px;
+    color:#00ff88; text-shadow:0 0 8px #00ff88; text-align:right;
+  }
 
   #loading { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#000; z-index:100; }
-  #loading h1 { font-family:'Orbitron',monospace; font-size:48px; font-weight:900; color:#ff6b00; text-shadow:0 0 30px #ff6b00; letter-spacing:8px; margin-bottom:20px; }
-  #loading p { font-size:12px; letter-spacing:3px; color:#00d4ff; animation:blink 1s infinite; }
+  #loading h1 { font-family:'Orbitron',monospace; font-size:44px; font-weight:900; color:#ff6b00; text-shadow:0 0 30px #ff6b00; letter-spacing:8px; margin-bottom:16px; }
+  #loading p { font-size:11px; letter-spacing:3px; color:#00d4ff; animation:blink 1s infinite; margin-top:20px; }
+  #arc { width:70px; height:70px; border-radius:50%; border:2px solid #00d4ff; box-shadow:0 0 20px #00d4ff; margin-bottom:24px; display:flex; align-items:center; justify-content:center; animation:pulse 1.5s ease-in-out infinite; }
+  #arc::before { content:''; width:42px; height:42px; border-radius:50%; background:radial-gradient(circle,#00d4ff,#0044ff,transparent); animation:pulse 1.5s ease-in-out infinite reverse; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
   @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
-
-  #arc-reactor { width:80px; height:80px; border-radius:50%; border:2px solid #00d4ff; box-shadow:0 0 20px #00d4ff; margin-bottom:30px; display:flex; align-items:center; justify-content:center; animation:pulse 1.5s ease-in-out infinite; }
-  #arc-reactor::before { content:''; width:50px; height:50px; border-radius:50%; background:radial-gradient(circle,#00d4ff 0%,#0044ff 50%,transparent 70%); animation:pulse 1.5s ease-in-out infinite reverse; }
-  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.1);opacity:0.7} }
-
-  .scan-line { position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,#00d4ff44,#00d4ff,#00d4ff44,transparent); animation:scan 3s linear infinite; pointer-events:none; }
+  .scan-line { position:absolute; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,#00d4ff33,#00d4ff66,#00d4ff33,transparent); animation:scan 4s linear infinite; pointer-events:none; }
   @keyframes scan { 0%{top:0} 100%{top:100%} }
 </style>
 </head>
 <body>
 <div id="loading">
-  <div id="arc-reactor"></div>
+  <div id="arc"></div>
   <h1>IRON MAN AR</h1>
-  <p>LOADING JARVIS v5.0...</p>
+  <p>INITIALIZING GESTURE ENGINE...</p>
 </div>
 
 <div id="container">
   <video id="video" autoplay playsinline muted></video>
   <canvas id="draw-canvas"></canvas>
-  <canvas id="canvas3d"></canvas>
+  <canvas id="hud-canvas"></canvas>
+
   <div class="hud-corner tl"></div>
   <div class="hud-corner tr"></div>
   <div class="hud-corner bl"></div>
   <div class="hud-corner br"></div>
   <div class="scan-line"></div>
-  <div id="status">STARK INDUSTRIES // JARVIS v5.0 // ONLINE</div>
-  <div id="mode-display">MODE: --</div>
-  <div id="emotion-display">
-    <div>FACIAL ANALYSIS</div>
-    <div id="emotion-text">SCANNING...</div>
+
+  <div id="status-bar">STARK INDUSTRIES // JARVIS v5.0</div>
+  <div id="mode-bar">STANDBY</div>
+  <div id="gesture-badge">--</div>
+
+  <div id="obj-menu">
+    <h3>SELECT OBJECT</h3>
+    <div class="obj-item" data-shape="triangle">▲ TRIANGLE</div>
+    <div class="obj-item" data-shape="square">■ SQUARE</div>
+    <div class="obj-item" data-shape="circle">● CIRCLE</div>
+    <div class="obj-item" data-shape="star">★ STAR</div>
+    <div class="obj-item" data-shape="arrow">➤ ARROW</div>
+    <div class="obj-item" data-shape="hexagon">⬡ HEXAGON</div>
   </div>
-  <div id="info">
-    <div style="color:#ffaa00; font-size:11px; margin-bottom:4px;">GESTURE GUIDE</div>
-    <div>✊ FIST = GRAB & ROTATE OBJECT</div>
-    <div>✋ OPEN = DRAW MODE</div>
-    <div>☝ POINT = ENERGY BEAM</div>
-    <div>🤙 PINCH = ZOOM IN/OUT</div>
-    <div id="gesture-label" style="margin-top:8px; color:#00d4ff;"></div>
-    <div id="zoom-label"></div>
+
+  <div id="info-panel">
+    <div class="label">GESTURE GUIDE</div>
+    <div>✊→✋  FIST→OPEN = Object menu</div>
+    <div>☝ ONE FINGER = Draw</div>
+    <div>✋ OPEN HAND = Move objects</div>
+    <div>✊ FIST = Rotate selected object</div>
+    <div>👌 PINCH = Scale object</div>
+    <div>✌ TWO FINGER = Delete last</div>
   </div>
-  <button id="clear-btn" onclick="clearDrawing()">CLEAR DRAWING</button>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
 <script>
-// ---- Drawing Canvas ----
+const video = document.getElementById('video');
 const drawCanvas = document.getElementById('draw-canvas');
+const hudCanvas = document.getElementById('hud-canvas');
 const dctx = drawCanvas.getContext('2d');
-drawCanvas.width = window.innerWidth;
-drawCanvas.height = window.innerHeight;
+const hctx = hudCanvas.getContext('2d');
 
-let drawPath = [];
-let isDrawing = false;
-let drawColor = '#00d4ff';
-let allStrokes = [];
+function resize() {
+  drawCanvas.width = hudCanvas.width = window.innerWidth;
+  drawCanvas.height = hudCanvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
 
-function clearDrawing() {
-  allStrokes = [];
-  drawPath = [];
-  dctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+// ---- Object system ----
+let objects = [];       // placed 2D objects
+let drawStrokes = [];   // freehand strokes
+let currentStroke = null;
+let selectedObj = null;
+let menuOpen = false;
+let prevGesture = null;
+let prevPalmX = null, prevPalmY = null;
+let prevPinchDist = null;
+let objRotation = 0;
+let frameCount = 0;
+let handLandmarks = null;
+
+const COLORS = ['#00d4ff','#ff6b00','#00ff88','#ff00aa','#ffee00'];
+let colorIdx = 0;
+
+// Shape drawing functions
+function drawShape(ctx, shape, cx, cy, size, rotation, color, alpha=1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color + '33';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+
+  if (shape === 'triangle') {
+    const h = size * Math.sqrt(3) / 2;
+    ctx.moveTo(0, -size*0.7);
+    ctx.lineTo(size*0.7, h*0.5);
+    ctx.lineTo(-size*0.7, h*0.5);
+    ctx.closePath();
+  } else if (shape === 'square') {
+    ctx.rect(-size*0.6, -size*0.6, size*1.2, size*1.2);
+  } else if (shape === 'circle') {
+    ctx.arc(0, 0, size*0.7, 0, Math.PI*2);
+  } else if (shape === 'star') {
+    for (let i=0; i<10; i++) {
+      const r = i%2===0 ? size*0.7 : size*0.3;
+      const a = (i*Math.PI*2/10) - Math.PI/2;
+      i===0 ? ctx.moveTo(Math.cos(a)*r, Math.sin(a)*r) : ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+    }
+    ctx.closePath();
+  } else if (shape === 'arrow') {
+    ctx.moveTo(-size*0.7, -size*0.2);
+    ctx.lineTo(size*0.2, -size*0.2);
+    ctx.lineTo(size*0.2, -size*0.5);
+    ctx.lineTo(size*0.7, 0);
+    ctx.lineTo(size*0.2, size*0.5);
+    ctx.lineTo(size*0.2, size*0.2);
+    ctx.lineTo(-size*0.7, size*0.2);
+    ctx.closePath();
+  } else if (shape === 'hexagon') {
+    for (let i=0; i<6; i++) {
+      const a = (i*Math.PI*2/6) - Math.PI/6;
+      i===0 ? ctx.moveTo(Math.cos(a)*size*0.7, Math.sin(a)*size*0.7) : ctx.lineTo(Math.cos(a)*size*0.7, Math.sin(a)*size*0.7);
+    }
+    ctx.closePath();
+  }
+
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
-function redrawAll() {
+function redraw() {
   dctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
-  allStrokes.forEach(stroke => {
-    if (stroke.length < 2) return;
+
+  // Draw freehand strokes
+  drawStrokes.forEach(stroke => {
+    if (stroke.pts.length < 2) return;
     dctx.beginPath();
-    dctx.strokeStyle = stroke[0].color || '#00d4ff';
+    dctx.strokeStyle = stroke.color;
     dctx.lineWidth = 3;
     dctx.lineCap = 'round';
     dctx.lineJoin = 'round';
-    dctx.shadowColor = stroke[0].color || '#00d4ff';
+    dctx.shadowColor = stroke.color;
     dctx.shadowBlur = 8;
-    dctx.moveTo(stroke[0].x, stroke[0].y);
-    for (let i = 1; i < stroke.length; i++) {
-      dctx.lineTo(stroke[i].x, stroke[i].y);
-    }
+    dctx.moveTo(stroke.pts[0].x, stroke.pts[0].y);
+    stroke.pts.forEach(p => dctx.lineTo(p.x, p.y));
     dctx.stroke();
+  });
+
+  // Active stroke
+  if (currentStroke && currentStroke.pts.length > 1) {
+    dctx.beginPath();
+    dctx.strokeStyle = currentStroke.color;
+    dctx.lineWidth = 3;
+    dctx.lineCap = 'round';
+    dctx.lineJoin = 'round';
+    dctx.shadowColor = currentStroke.color;
+    dctx.shadowBlur = 10;
+    dctx.moveTo(currentStroke.pts[0].x, currentStroke.pts[0].y);
+    currentStroke.pts.forEach(p => dctx.lineTo(p.x, p.y));
+    dctx.stroke();
+  }
+
+  // Draw placed objects
+  objects.forEach((obj, i) => {
+    const isSelected = selectedObj === i;
+    drawShape(dctx, obj.shape, obj.x, obj.y, obj.size, obj.rotation, obj.color);
+    if (isSelected) {
+      dctx.save();
+      dctx.strokeStyle = '#ffffff66';
+      dctx.lineWidth = 1;
+      dctx.setLineDash([4,4]);
+      dctx.beginPath();
+      dctx.arc(obj.x, obj.y, obj.size * 0.9, 0, Math.PI*2);
+      dctx.stroke();
+      dctx.restore();
+    }
   });
 }
 
-// ---- Three.js ----
-const canvas3d = document.getElementById('canvas3d');
-const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, alpha: true, antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
+// HUD overlay: hand skeleton + cursor
+function drawHUD(lm, gesture, palmX, palmY) {
+  hctx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+  if (!lm) return;
 
-const scene = new THREE.Scene();
-const cam3d = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-cam3d.position.z = 5;
+  // Draw hand skeleton
+  const connections = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [0,9],[9,10],[10,11],[11,12],
+    [0,13],[13,14],[14,15],[15,16],
+    [0,17],[17,18],[18,19],[19,20],
+    [5,9],[9,13],[13,17]
+  ];
+  hctx.strokeStyle = '#00d4ff55';
+  hctx.lineWidth = 1.5;
+  connections.forEach(([a,b]) => {
+    const pa = lmToScreen(lm[a]);
+    const pb = lmToScreen(lm[b]);
+    hctx.beginPath();
+    hctx.moveTo(pa.x, pa.y);
+    hctx.lineTo(pb.x, pb.y);
+    hctx.stroke();
+  });
 
-scene.add(new THREE.AmbientLight(0x00d4ff, 0.5));
-const pl1 = new THREE.PointLight(0xff6b00, 2, 10);
-pl1.position.set(2, 2, 2); scene.add(pl1);
-const pl2 = new THREE.PointLight(0x00d4ff, 1.5, 10);
-pl2.position.set(-2, -1, 1); scene.add(pl2);
+  // Draw landmark dots
+  lm.forEach((l, i) => {
+    const p = lmToScreen(l);
+    hctx.beginPath();
+    hctx.arc(p.x, p.y, i===8?5:2.5, 0, Math.PI*2);
+    hctx.fillStyle = i===8 ? '#ff6b00' : '#00d4ff88';
+    hctx.fill();
+  });
 
-// Iron Man Helmet
-function makeHelmet() {
-  const g = new THREE.Group();
-  const redMat = new THREE.MeshPhongMaterial({ color:0xcc1111, shininess:200, specular:0xff4444, emissive:0x220000 });
-  const goldMat = new THREE.MeshPhongMaterial({ color:0xffaa00, shininess:300, specular:0xffdd44, emissive:0x221100 });
-  const glowMat = new THREE.MeshBasicMaterial({ color:0x00eeff });
+  // Cursor at index fingertip
+  const tip = lmToScreen(lm[8]);
+  hctx.beginPath();
+  hctx.arc(tip.x, tip.y, 10, 0, Math.PI*2);
+  hctx.strokeStyle = '#ff6b00';
+  hctx.lineWidth = 1.5;
+  hctx.stroke();
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.5,16,16), redMat);
-  head.scale.set(1,1.2,0.9); g.add(head);
-
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.45,16,16,0,Math.PI*2,0,Math.PI*0.55), goldMat);
-  face.position.z=0.05; face.rotation.x=Math.PI*0.1; g.add(face);
-
-  const eyeGeo = new THREE.BoxGeometry(0.18,0.05,0.05);
-  const le = new THREE.Mesh(eyeGeo, glowMat); le.position.set(-0.13,0.1,0.42); le.rotation.z=0.2; g.add(le);
-  const re = new THREE.Mesh(eyeGeo, glowMat); re.position.set(0.13,0.1,0.42); re.rotation.z=-0.2; g.add(re);
-
-  const chin = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.12,0.3), goldMat);
-  chin.position.set(0,-0.28,0.25); chin.rotation.x=-0.2; g.add(chin);
-  return g;
+  // Crosshair
+  hctx.strokeStyle = '#ff6b0088';
+  hctx.lineWidth = 1;
+  hctx.beginPath();
+  hctx.moveTo(tip.x-14, tip.y); hctx.lineTo(tip.x-6, tip.y);
+  hctx.moveTo(tip.x+6, tip.y);  hctx.lineTo(tip.x+14, tip.y);
+  hctx.moveTo(tip.x, tip.y-14); hctx.lineTo(tip.x, tip.y-6);
+  hctx.moveTo(tip.x, tip.y+6);  hctx.lineTo(tip.x, tip.y+14);
+  hctx.stroke();
 }
 
-// 3D Object (rotating cube with wireframe) — the "object" to manipulate
-function makeObject() {
-  const g = new THREE.Group();
-  const geo = new THREE.IcosahedronGeometry(0.6, 1);
-  const mat = new THREE.MeshPhongMaterial({ color:0xff6b00, shininess:200, specular:0xffaa00, emissive:0x220800, transparent:true, opacity:0.85 });
-  const mesh = new THREE.Mesh(geo, mat);
-  g.add(mesh);
-  const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color:0x00d4ff, wireframe:true, transparent:true, opacity:0.4 }));
-  g.add(wire);
-  g.position.set(2, 0, 0);
-  return g;
+function lmToScreen(lm) {
+  return {
+    x: (1 - lm.x) * window.innerWidth,
+    y: lm.y * window.innerHeight
+  };
 }
 
-// Beam
-function makeBeam() {
-  const g = new THREE.Group();
-  const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.08,2,8), new THREE.MeshBasicMaterial({ color:0x00eeff, transparent:true, opacity:0.7 }));
-  bm.rotation.x = Math.PI/2; g.add(bm);
-  return g;
-}
-
-const helmet = makeHelmet(); helmet.visible=false; scene.add(helmet);
-const obj3d = makeObject(); scene.add(obj3d);
-const beam = makeBeam(); beam.visible=false; scene.add(beam);
-
-// Particles
-const particles = [];
-const pMat = new THREE.MeshBasicMaterial({ color:0x00d4ff, transparent:true });
-for (let i=0; i<40; i++) {
-  const p = new THREE.Mesh(new THREE.SphereGeometry(0.02,4,4), pMat.clone());
-  p.visible=false; scene.add(p);
-  particles.push({ mesh:p, vel:new THREE.Vector3(), life:0 });
-}
-
-// ---- State ----
-let handData = null;
-let faceData = null;
-let prevPalmPos = null;
-let prevPinchDist = null;
-let objRotVel = new THREE.Vector2(0,0);
-let objScale = 1;
-let frameCount = 0;
-
-function videoTo3D(x, y) {
-  return new THREE.Vector3((1-x)*2-1, -(y*2-1), 0).multiplyScalar(3);
-}
-
-function screenPos(lm) {
-  return { x: (1-lm.x)*window.innerWidth, y: lm.y*window.innerHeight };
-}
-
-function dist2D(a, b) {
+function dist(a, b) {
   return Math.hypot(a.x-b.x, a.y-b.y);
 }
 
-function detectGesture(lm) {
-  if (!lm) return 'none';
-  const tips=[4,8,12,16,20], mcp=[3,6,10,14,18];
-  const ext = tips.map((t,i)=> i===0 ? lm[t].x<lm[mcp[i]].x : lm[t].y<lm[mcp[i]].y);
+// Gesture detection
+function getGesture(lm) {
+  const tips = [4,8,12,16,20];
+  const pip  = [3,6,10,14,18];
+  const ext = tips.map((t,i)=> i===0
+    ? lm[t].x < lm[pip[i]].x
+    : lm[t].y < lm[pip[i]].y
+  );
 
-  // Pinch: thumb + index close
-  const pinchD = dist2D(screenPos(lm[4]), screenPos(lm[8]));
-  if (pinchD < 40) return 'pinch';
-
+  const pinchD = dist(lmToScreen(lm[4]), lmToScreen(lm[8]));
+  if (pinchD < 36) return 'pinch';
   if (ext.every(e=>e)) return 'open';
-  if (!ext[0]&&!ext[1]&&!ext[2]&&!ext[3]&&!ext[4]) return 'fist';
-  if (!ext[0]&&ext[1]&&!ext[2]&&!ext[3]&&!ext[4]) return 'point';
-  if (ext[0]&&ext[1]&&!ext[2]&&!ext[3]&&!ext[4]) return 'gun';
+  if (!ext.some(e=>e)) return 'fist';
+  if (!ext[0]&&ext[1]&&!ext[2]&&!ext[3]&&!ext[4]) return 'one_finger';
+  if (!ext[0]&&ext[1]&&ext[2]&&!ext[3]&&!ext[4]) return 'two_finger';
   return 'other';
 }
 
-function detectEmotion(lm) {
-  if (!lm||lm.length<300) return 'NEUTRAL';
-  const mOpen = Math.abs(lm[13].y - lm[14].y);
-  const mWidth = Math.abs(lm[61].x - lm[291].x);
-  const eOpen = Math.abs(lm[159].y - lm[145].y);
-  if (mOpen>0.04) return 'SURPRISED';
-  if (mWidth>0.09) return 'HAPPY';
-  if (eOpen<0.012) return 'TIRED';
-  return 'NEUTRAL';
+// Find closest object to point
+function closestObj(x, y, radius=80) {
+  let best = -1, bestD = radius;
+  objects.forEach((o,i) => {
+    const d = Math.hypot(o.x-x, o.y-y);
+    if (d < bestD) { bestD=d; best=i; }
+  });
+  return best;
 }
 
-// ---- MediaPipe ----
+// Menu item click
+document.querySelectorAll('.obj-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const shape = item.dataset.shape;
+    const cx = window.innerWidth/2;
+    const cy = window.innerHeight/2;
+    objects.push({ shape, x:cx, y:cy, size:60, rotation:0, color:COLORS[colorIdx%COLORS.length] });
+    colorIdx++;
+    selectedObj = objects.length-1;
+    menuOpen = false;
+    document.getElementById('obj-menu').classList.remove('show');
+    redraw();
+  });
+});
+
+// Gesture state machine
+let fistOpenTimer = 0;
+let lastGesture = null;
+
+function processGesture(lm) {
+  const gesture = getGesture(lm);
+  const palmScreen = lmToScreen(lm[9]);
+  const tipScreen = lmToScreen(lm[8]);
+  const px = palmScreen.x, py = palmScreen.y;
+
+  document.getElementById('gesture-badge').textContent = gesture.toUpperCase();
+
+  // Detect fist→open to open menu
+  if (lastGesture === 'fist' && gesture === 'open') {
+    menuOpen = !menuOpen;
+    document.getElementById('obj-menu').classList.toggle('show', menuOpen);
+    if (menuOpen) {
+      document.getElementById('mode-bar').textContent = 'SELECT OBJECT';
+    }
+  }
+
+  if (!menuOpen) {
+    // ONE FINGER: Freehand draw
+    if (gesture === 'one_finger') {
+      document.getElementById('mode-bar').textContent = 'DRAW MODE';
+      if (!currentStroke) {
+        currentStroke = { pts:[], color: COLORS[colorIdx%COLORS.length] };
+      }
+      currentStroke.pts.push({ x:tipScreen.x, y:tipScreen.y });
+      redraw();
+    } else {
+      if (currentStroke && currentStroke.pts.length > 1) {
+        drawStrokes.push(currentStroke);
+      }
+      currentStroke = null;
+    }
+
+    // TWO FINGER: Delete last
+    if (gesture === 'two_finger') {
+      document.getElementById('mode-bar').textContent = 'DELETE MODE';
+      if (lastGesture !== 'two_finger') {
+        if (drawStrokes.length > 0) drawStrokes.pop();
+        else if (objects.length > 0) objects.pop();
+        selectedObj = null;
+        redraw();
+      }
+    }
+
+    // OPEN HAND: Move selected object
+    if (gesture === 'open') {
+      document.getElementById('mode-bar').textContent = 'MOVE MODE';
+      if (prevPalmX !== null) {
+        const dx = px - prevPalmX;
+        const dy = py - prevPalmY;
+        // Select nearest object if not selected
+        if (selectedObj === null) {
+          selectedObj = closestObj(px, py);
+        }
+        if (selectedObj !== null && selectedObj < objects.length) {
+          objects[selectedObj].x += dx;
+          objects[selectedObj].y += dy;
+          redraw();
+        }
+      }
+    }
+
+    // FIST: Rotate selected object
+    if (gesture === 'fist') {
+      document.getElementById('mode-bar').textContent = 'ROTATE MODE';
+      if (prevPalmX !== null && selectedObj !== null && selectedObj < objects.length) {
+        const dx = px - prevPalmX;
+        objects[selectedObj].rotation += dx * 0.02;
+        redraw();
+      }
+      // Auto-select nearest
+      if (selectedObj === null) {
+        selectedObj = closestObj(px, py);
+      }
+    }
+
+    // PINCH: Scale selected object
+    if (gesture === 'pinch') {
+      document.getElementById('mode-bar').textContent = 'SCALE MODE';
+      const curD = dist(lmToScreen(lm[4]), lmToScreen(lm[8]));
+      if (prevPinchDist !== null && selectedObj !== null && selectedObj < objects.length) {
+        const delta = (curD - prevPinchDist) * 0.3;
+        objects[selectedObj].size = Math.max(20, Math.min(200, objects[selectedObj].size + delta));
+        redraw();
+      }
+      prevPinchDist = curD;
+    } else { prevPinchDist = null; }
+
+    if (gesture === 'other') {
+      document.getElementById('mode-bar').textContent = 'STANDBY';
+    }
+  }
+
+  drawHUD(lm, gesture, px, py);
+  prevPalmX = px; prevPalmY = py;
+  lastGesture = gesture;
+}
+
+// MediaPipe Hands
 const hands = new Hands({ locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
 hands.setOptions({ maxNumHands:1, modelComplexity:1, minDetectionConfidence:0.7, minTrackingConfidence:0.5 });
-hands.onResults(r => { handData = r.multiHandLandmarks?.[0]||null; });
-
-const faceMesh = new FaceMesh({ locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
-faceMesh.setOptions({ maxNumFaces:1, refineLandmarks:false, minDetectionConfidence:0.5, minTrackingConfidence:0.5 });
-faceMesh.onResults(r => {
-  faceData = r.multiFaceLandmarks?.[0]||null;
-  if (faceData) {
-    document.getElementById('emotion-text').textContent = 'EMOTION: '+detectEmotion(faceData);
+hands.onResults(r => {
+  handLandmarks = r.multiHandLandmarks?.[0] || null;
+  if (handLandmarks) {
+    processGesture(handLandmarks);
+  } else {
+    hctx.clearRect(0,0,hudCanvas.width,hudCanvas.height);
+    prevPalmX=null; prevPalmY=null;
+    document.getElementById('gesture-badge').textContent='--';
+    document.getElementById('mode-bar').textContent='STANDBY';
+    if (currentStroke) { drawStrokes.push(currentStroke); currentStroke=null; redraw(); }
   }
 });
 
 async function startCamera() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:1280, height:720, facingMode:'user' } });
-    const video = document.getElementById('video');
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{width:1280,height:720,facingMode:'user'} });
     video.srcObject = stream;
     await new Promise(r=>video.onloadedmetadata=r);
     document.getElementById('loading').style.display='none';
 
     const cam = new Camera(video, {
-      onFrame: async () => {
-        frameCount++;
-        await hands.send({ image:video });
-        if (frameCount%2===0) await faceMesh.send({ image:video });
-      },
+      onFrame: async () => { await hands.send({ image:video }); },
       width:1280, height:720
     });
     cam.start();
@@ -274,169 +478,7 @@ async function startCamera() {
   }
 }
 
-// ---- Animate ----
-function animate() {
-  requestAnimationFrame(animate);
-  const t = Date.now()*0.001;
-
-  // Helmet on face
-  if (faceData) {
-    const nose = faceData[1];
-    const pos = videoTo3D(nose.x, nose.y);
-    helmet.position.lerp(pos, 0.15);
-    helmet.rotation.y = (nose.x-0.5)*0.8;
-    helmet.rotation.x = (nose.y-0.5)*-0.5;
-    helmet.visible = true;
-  } else { helmet.visible=false; }
-
-  if (handData) {
-    const palm = handData[9];
-    const gesture = detectGesture(handData);
-    const palmPos3D = videoTo3D(palm.x, palm.y);
-    const palmScreen = screenPos(palm);
-
-    document.getElementById('gesture-label').textContent = 'GESTURE: '+gesture.toUpperCase();
-    document.getElementById('mode-display').textContent = 'MODE: '+gesture.toUpperCase();
-
-    // ---- FIST: Grab & Rotate Object ----
-    if (gesture==='fist') {
-      if (prevPalmPos) {
-        const dx = palmScreen.x - prevPalmPos.x;
-        const dy = palmScreen.y - prevPalmPos.y;
-        objRotVel.set(dy*0.01, dx*0.01);
-      }
-      beam.visible=false; isDrawing=false;
-      if (drawPath.length>0) { allStrokes.push([...drawPath]); drawPath=[]; }
-    }
-
-    // ---- OPEN: Draw Mode ----
-    else if (gesture==='open') {
-      beam.visible=false;
-      const tip = screenPos(handData[8]);
-      const hue = (t*30)%360;
-      drawColor = `hsl(${hue},100%,60%)`;
-
-      if (!isDrawing) { isDrawing=true; drawPath=[]; }
-      drawPath.push({ x:tip.x, y:tip.y, color:drawColor });
-
-      // Draw current stroke live
-      dctx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
-      // Redraw old strokes
-      allStrokes.forEach(stroke=>{
-        if (stroke.length<2) return;
-        dctx.beginPath();
-        dctx.strokeStyle=stroke[0].color||'#00d4ff';
-        dctx.lineWidth=3; dctx.lineCap='round'; dctx.lineJoin='round';
-        dctx.shadowColor=stroke[0].color||'#00d4ff'; dctx.shadowBlur=8;
-        dctx.moveTo(stroke[0].x,stroke[0].y);
-        stroke.forEach(p=>dctx.lineTo(p.x,p.y));
-        dctx.stroke();
-      });
-      // Draw current
-      if (drawPath.length>1) {
-        dctx.beginPath();
-        dctx.strokeStyle=drawColor; dctx.lineWidth=3; dctx.lineCap='round'; dctx.lineJoin='round';
-        dctx.shadowColor=drawColor; dctx.shadowBlur=12;
-        dctx.moveTo(drawPath[0].x,drawPath[0].y);
-        drawPath.forEach(p=>dctx.lineTo(p.x,p.y));
-        dctx.stroke();
-      }
-    }
-
-    // ---- PINCH: Zoom In/Out ----
-    else if (gesture==='pinch') {
-      isDrawing=false;
-      if (drawPath.length>0) { allStrokes.push([...drawPath]); drawPath=[]; redrawAll(); }
-      beam.visible=false;
-
-      const thumbTip = screenPos(handData[4]);
-      const indexTip = screenPos(handData[8]);
-      const currentDist = dist2D(thumbTip, indexTip);
-
-      if (prevPinchDist!==null) {
-        const delta = (currentDist - prevPinchDist) * 0.005;
-        objScale = Math.max(0.3, Math.min(3, objScale+delta));
-        obj3d.scale.setScalar(objScale);
-        document.getElementById('zoom-label').textContent = `ZOOM: ${objScale.toFixed(2)}x`;
-      }
-      prevPinchDist = currentDist;
-    }
-
-    // ---- POINT / GUN: Energy Beam ----
-    else if (gesture==='point'||gesture==='gun') {
-      isDrawing=false;
-      if (drawPath.length>0) { allStrokes.push([...drawPath]); drawPath=[]; redrawAll(); }
-
-      const wrist = handData[0];
-      const index = handData[8];
-      const dir = new THREE.Vector3((wrist.x-index.x)*4,(index.y-wrist.y)*3,0).normalize();
-      beam.position.copy(palmPos3D);
-      beam.lookAt(palmPos3D.clone().add(dir));
-      beam.visible=true;
-      const bm = beam.children[0];
-      bm.material.opacity=0.5+Math.sin(t*20)*0.3;
-      prevPinchDist=null;
-    } else {
-      isDrawing=false; beam.visible=false;
-      if (drawPath.length>0) { allStrokes.push([...drawPath]); drawPath=[]; redrawAll(); }
-      prevPinchDist=null;
-    }
-
-    // Particles for open hand
-    if (gesture==='open') {
-      particles.forEach(p=>{
-        if (!p.mesh.visible&&Math.random()<0.2) {
-          p.mesh.position.copy(palmPos3D);
-          p.vel.set((Math.random()-.5)*0.08,(Math.random()-.5)*0.08,(Math.random()-.5)*0.08);
-          p.life=1; p.mesh.visible=true;
-          p.mesh.material.color.setHSL(0.55+Math.random()*0.1,1,0.6);
-        }
-      });
-    }
-
-    prevPalmPos = palmScreen;
-  } else {
-    prevPalmPos=null; prevPinchDist=null; isDrawing=false;
-    beam.visible=false;
-    if (drawPath.length>0) { allStrokes.push([...drawPath]); drawPath=[]; redrawAll(); }
-    document.getElementById('gesture-label').textContent='';
-    document.getElementById('mode-display').textContent='MODE: --';
-  }
-
-  // Object rotation (inertia)
-  obj3d.rotation.x += objRotVel.x;
-  obj3d.rotation.y += objRotVel.y;
-  objRotVel.multiplyScalar(0.92); // damping
-  // Idle spin when not grabbed
-  if (Math.abs(objRotVel.x)<0.001 && Math.abs(objRotVel.y)<0.001) {
-    obj3d.rotation.y += 0.005;
-  }
-
-  // Particles
-  particles.forEach(p=>{
-    if (p.mesh.visible) {
-      p.life-=0.025;
-      p.mesh.position.add(p.vel);
-      p.vel.multiplyScalar(0.95);
-      p.mesh.material.opacity=p.life;
-      if (p.life<=0) p.mesh.visible=false;
-    }
-  });
-
-  renderer.render(scene, cam3d);
-}
-
-window.addEventListener('resize',()=>{
-  cam3d.aspect=window.innerWidth/window.innerHeight;
-  cam3d.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth,window.innerHeight);
-  drawCanvas.width=window.innerWidth;
-  drawCanvas.height=window.innerHeight;
-  redrawAll();
-});
-
 startCamera();
-animate();
 </script>
 </body>
 </html>
